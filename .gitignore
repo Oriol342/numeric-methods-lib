@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# uv / virtual environments
+.venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+
+# Output of helpers.compare()
+*.txt
+!requirements*.txt
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

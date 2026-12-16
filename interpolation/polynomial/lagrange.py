@@ -1,0 +1,73 @@
+import numpy as np
+
+from error import InterpolationErrorCriterion
+from interpolation import InterpolationResult
+from interpolation.polynomial import PolynomialInterpolation
+
+
+class LagrangeInterpolation(PolynomialInterpolation):
+    """
+    Classic Lagrange interpolation using fundamental polynomials L_i(x).
+    """
+
+    def __init__(self, error_criterion: InterpolationErrorCriterion | None = None):
+        super().__init__(error_criterion)
+
+    def __str__(self):
+        return "Lagrange"
+
+    def fit(
+        self, x_nodes: list[float] | np.ndarray, y_nodes: list[float] | np.ndarray
+    ) -> InterpolationResult:
+        """
+        Generates the interpolator of the x and y nodes using the classic Lagrange
+        interpolation.
+
+        Parameters
+        ----------
+        x_nodes : list | np.ndarray
+            Independent variable nodes.
+        y_nodes : list | np.ndarray
+            Dependent variable nodes.
+
+        Returns
+        -------
+        InterpolationResult
+            The result of the interpolation.
+
+        Note
+        ----
+        Due to the nature of the algorithm, the string expression is given with
+        dependance of the L_i(x) terms.
+        """
+        if len(x_nodes) != len(y_nodes):
+            raise ValueError("X and Y vectors have to be of the same length.")
+
+        n = len(x_nodes)
+
+        def evaluate(t: float) -> float:
+
+            if t in x_nodes:
+                return y_nodes[x_nodes.index(t)]
+
+            total_sum = 0.0
+            for i in range(n):
+                li = 1.0
+                for j in range(n):
+                    if i != j:
+                        li *= (t - x_nodes[j]) / (x_nodes[i] - x_nodes[j])
+                total_sum += y_nodes[i] * li
+            return total_sum
+
+        expr = " + ".join([f"{y_nodes[i]}*L_{i}(x)" for i in range(n)])
+
+        error = self._compute_error(x_nodes, evaluate)
+
+        return InterpolationResult(
+            evaluate=evaluate,
+            expression=expr,
+            coefficients=[],
+            x_nodes=x_nodes,
+            y_nodes=y_nodes,
+            error=error,
+        )
