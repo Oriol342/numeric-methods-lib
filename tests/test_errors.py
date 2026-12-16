@@ -82,3 +82,14 @@ def test_theoretical_interpolation_error_vanishes_at_the_nodes():
     assert [error(x) for x in (0.0, 1.0, 2.0)] == [0, 0, 0]
     # bound / 3! * (t - 0)(t - 1)(t - 2) at t = 3
     assert error(3.0) == pytest.approx(1.0)
+
+
+def test_richardson_formula():
+    # Order 2: error of the step-h solution = 4/3 * |y_h - y_(h/2)|
+    error = RichardsonExtrapolationError().compute(prev=1.0, current=1.3, context={"p": 2})
+    assert error == pytest.approx(4 / 3 * 0.3)
+
+
+def test_richardson_rejects_order_zero():
+    with pytest.raises(ValueError, match="order"):
+        RichardsonExtrapolationError().compute(prev=1.0, current=1.3, context={"p": 0})

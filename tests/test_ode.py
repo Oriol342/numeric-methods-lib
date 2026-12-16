@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from error import EmbeddedError, GlobalErrorToKnownSolution
+from error import EmbeddedError, GlobalErrorToKnownSolution, RichardsonExtrapolationError
 from ode.cauchy_problem_solver import (
     AdamsBashforth2,
     AdamsBashforth3,
@@ -187,3 +187,27 @@ def test_condition_checks_are_reproducible():
             return "rejected"
 
     assert len({verdict() for _ in range(5)}) == 1
+
+
+@pytest.mark.parametrize(
+    "method", [Euler, Heun, RungeKutta4, AdamsBashforth3, AdamsMoulton4, AdamsBashforthMoulton4]
+)
+def test_richardson_estimates_the_actual_global_error(method):
+    results = make(method, error_criterion=RichardsonExtrapolationError()).solve(tf=TF, h=0.05)
+    assert results[0].error is None
+    actual = abs(results[-1].y - exact(TF))
+    assert results[-1].error == pytest.approx(actual, rel=0.05)
+
+
+def test_richardson_does_not_change_the_solution():
+    plain = RungeKutta4(f=f, y0=Y0, t0=T0).solve(tf=TF, h=0.1)
+    with_error = RungeKutta4(
+        f=f, y0=Y0, t0=T0, error_criterion=RichardsonExtrapolationError()
+    ).solve(tf=TF, h=0.1)
+    assert [r.y for r in plain] == [r.y for r in with_error]
+
+
+@pytest.mark.parametrize("method", [Euler, RungeKutta4, AdamsBashforth3])
+def test_embedded_error_is_only_for_rkf45(method):
+    with pytest.raises(ValueError, match="RungeKuttaFehlberg45"):
+        make(method, error_criterion=EmbeddedError())

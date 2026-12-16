@@ -114,13 +114,14 @@ class HitOrMissTheoreticalError(TheoreticalErrorMC):
             a = context["a"]
             b = context["b"]
             n = context["n"]
-            hits = context["hits"]
+            var = context["var"]
             height = context["height"]
         except KeyError as e:
             raise ValueError(f"Missing key in context: {e}") from e
 
-        p = hits / n
-        return (b - a) * height * np.sqrt((p * (1 - p)) / n)
+        # Each sample is +1, -1 or 0, with sample variance `var`; the estimate
+        # is (b - a) * height times their mean.
+        return (b - a) * height * np.sqrt(var / n)
 
 
 class ImportanceSamplingTheoreticalError(TheoreticalErrorMC):

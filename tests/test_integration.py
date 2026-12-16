@@ -5,12 +5,16 @@ import pytest
 
 from error import (
     AbsoluteDifferenceError,
+    BooleTheoreticalError,
     GaussChebyshevTheoreticalError,
     GaussHermiteTheoreticalError,
     GaussLegendreTheoreticalError,
+    HitOrMissTheoreticalError,
+    ImportanceSamplingTheoreticalError,
     RelativeDifferenceError,
     SampleMeanTheoreticalError,
     SimpsonTheoreticalError,
+    ThreeEighthsTheoreticalError,
     TrapezoidalTheoreticalError,
 )
 from integration import (
@@ -294,10 +298,9 @@ def test_hit_or_miss_composite():
     assert result.value == pytest.approx(1 / 3, abs=0.02)
 
 
-@pytest.mark.parametrize("mode", [IntegrationMode.SIMPLE, IntegrationMode.FIXED_N])
-def test_importance_sampling(mode):
+def importance_sampling_args(seed=1):
     # Sample from g(x) = 2x on [0, 1] by inverse transform: x = sqrt(u)
-    rng = np.random.default_rng(1)
+    rng = np.random.default_rng(seed)
 
     def sampler(a, b, n):
         return a + (b - a) * np.sqrt(rng.random(n))
@@ -305,10 +308,95 @@ def test_importance_sampling(mode):
     def pdf(x):
         return 2 * x
 
-    [result] = ImportanceSampling(mode=mode, seed=1).integrate(
-        lambda x: x**2, 0, 1, g_pdf=pdf, g_sampler=sampler, n=1, samples=20_000
+    return {"g_pdf": pdf, "g_sampler": sampler}
+
+
+def test_importance_sampling():
+    [result] = ImportanceSampling(seed=1).integrate(
+        lambda x: x**2, 0, 1, samples=20_000, **importance_sampling_args()
     )
     assert result.value == pytest.approx(1 / 3, abs=0.01)
+
+
+@pytest.mark.parametrize("mode", [IntegrationMode.FIXED_N, IntegrationMode.ADAPTIVE])
+def test_importance_sampling_only_supports_simple_mode(mode):
+    method = ImportanceSampling(mode=mode, error_criterion=AbsoluteDifferenceError())
+    with pytest.raises(ValueError, match="SIMPLE"):
+        method.integrate(lambda x: x**2, 0, 1, n=4, **importance_sampling_args())
+
+
+# --------------------------------------------------------------------------- #
+# Theoretical errors                                                          #
+# --------------------------------------------------------------------------- #
+
+# (method, criterion, f, exact integral on [0, 1], constant derivative bound, n)
+# f is a polynomial whose derivative of the relevant order is constant, so the
+# error formula is an equality and must match the actual error exactly.
+EXACT_NEWTON_COTES_ERRORS = [
+    (Trapezoidal, TrapezoidalTheoreticalError, lambda x: x**2, 1 / 3, 2, 4),
+    (Simpson, SimpsonTheoreticalError, lambda x: x**4, 1 / 5, 24, 4),
+    (ThreeEighths, ThreeEighthsTheoreticalError, lambda x: x**4, 1 / 5, 24, 6),
+    (Boole, BooleTheoreticalError, lambda x: x**6, 1 / 7, 720, 8),
+]
+
+
+@pytest.mark.parametrize("method, criterion, f, exact, bound, n", EXACT_NEWTON_COTES_ERRORS)
+def test_newton_cotes_theoretical_error_is_exact_for_polynomials(
+    method, criterion, f, exact, bound, n
+):
+    [result] = method(
+        mode=IntegrationMode.FIXED_N, error_criterion=criterion(bound=bound)
+    ).integrate(f, 0, 1, n=n)
+    assert abs(result.value - exact) == pytest.approx(result.error, rel=1e-9)
+
+
+def monte_carlo_spread(make, integrate, repetitions=200):
+    """Empirical standard deviation of the estimates and mean predicted error."""
+    results = [integrate(make(seed), seed)[0] for seed in range(repetitions)]
+    return np.std([r.value for r in results]), np.mean([r.error for r in results])
+
+
+MONTE_CARLO_ERRORS = {
+    "sample mean": (
+        lambda seed: SampleMean(seed=seed, error_criterion=SampleMeanTheoreticalError()),
+        lambda m, seed: m.integrate(lambda x: x**2, 0, 1, samples=1000),
+    ),
+    "sample mean, composite": (
+        lambda seed: SampleMean(
+            mode=IntegrationMode.FIXED_N, seed=seed, error_criterion=SampleMeanTheoreticalError()
+        ),
+        lambda m, seed: m.integrate(lambda x: x**2, 0, 1, n=8, samples=125),
+    ),
+    "hit or miss": (
+        lambda seed: HitOrMiss(seed=seed, error_criterion=HitOrMissTheoreticalError()),
+        lambda m, seed: m.integrate(lambda x: x**2, 0, 1, M=1, samples=1000),
+    ),
+    "hit or miss, composite": (
+        lambda seed: HitOrMiss(
+            mode=IntegrationMode.FIXED_N, seed=seed, error_criterion=HitOrMissTheoreticalError()
+        ),
+        lambda m, seed: m.integrate(lambda x: x**2, 0, 1, M=1, n=8, samples=125),
+    ),
+    "hit or miss, negative part": (
+        lambda seed: HitOrMiss(seed=seed, error_criterion=HitOrMissTheoreticalError()),
+        lambda m, seed: m.integrate(lambda x: x - 0.5, 0, 1, M=0.5, m=-0.5, samples=1000),
+    ),
+    "importance sampling": (
+        lambda seed: ImportanceSampling(
+            seed=seed, error_criterion=ImportanceSamplingTheoreticalError()
+        ),
+        lambda m, seed: m.integrate(
+            lambda x: x**2, 0, 1, samples=1000, **importance_sampling_args(1000 + seed)
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize("case", MONTE_CARLO_ERRORS)
+def test_monte_carlo_theoretical_error_matches_the_actual_spread(case):
+    make, integrate = MONTE_CARLO_ERRORS[case]
+    actual, predicted = monte_carlo_spread(make, integrate)
+    assert predicted == pytest.approx(actual, rel=0.2)
 
 
 # --------------------------------------------------------------------------- #

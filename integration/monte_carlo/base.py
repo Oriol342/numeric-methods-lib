@@ -120,6 +120,7 @@ class MonteCarlo(IntegrationMethod):
         list[IntegrationResult]
             The integration result.
         """
+        self._check_mode()
         n_samples = samples if samples is not None else self._default_samples
         self._validate_samples(n_samples)
 

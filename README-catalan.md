@@ -1,5 +1,11 @@
 # NumProbMethods
 
+[![CI](https://github.com/Oriol342/numeric-methods-lib/actions/workflows/ci.yml/badge.svg)](https://github.com/Oriol342/numeric-methods-lib/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+
 Llibreria de mètodes numèrics i probabilístics implementada en Python.
 
 El projecte se centra en:
@@ -69,6 +75,8 @@ Gauss–Chebyshev i Gauss–Hermite calculen integrals *amb pes* i només admete
 * Gauss–Chebyshev: ∫ₐᵇ f(x) / √((x − a)(b − x)) dx.
 * Gauss–Hermite: ∫ f(x)·e^(−x²) dx sobre tota la recta real, de manera que es crida sense límits: `GaussHermite(5).integrate(f)`.
 
+El mostreig per importància també només admet el mode `SIMPLE` (augmenteu `samples` per obtenir més precisió): `g_pdf` és una densitat sobre tot l'interval, no sobre cada subinterval.
+
 ---
 
 ## Interpolació polinòmica
@@ -109,7 +117,9 @@ Mètodes implementats:
 * Mètodes d'Adams-Bashforth-Moulton
 * Mètode de Runge-Kutta-Fehlberg
 
-`solve()` retorna un resultat per a cada punt de la malla, començant per la condició inicial `(t0, y0)`, que té error `None`. Els solucionadors de pas fix requereixen que `tf - t0` sigui un múltiple enter del pas `h`, perquè l'últim punt caigui exactament a `tf`; altrament, `solve()` llança un `ValueError`. El solucionador adaptatiu RKF45 no té aquesta restricció.
+`solve()` retorna un resultat per a cada punt de la malla, començant per la condició inicial `(t0, y0)`, que té error `None`.
+
+Amb `RichardsonExtrapolationError`, el solucionador també resol el problema amb pas `h/2` i estima l'error de cada punt com a 2ᵖ·|y_h − y_{h/2}| / (2ᵖ − 1), on p és l'ordre del mètode. `EmbeddedError` necessita una parella de mètodes encastats, de manera que només l'accepta el solucionador adaptatiu RKF45. Els solucionadors de pas fix requereixen que `tf - t0` sigui un múltiple enter del pas `h`, perquè l'últim punt caigui exactament a `tf`; altrament, `solve()` llança un `ValueError`. El solucionador adaptatiu RKF45 no té aquesta restricció.
 
 Criteris d'error disponibles:
 
@@ -389,12 +399,24 @@ method = Simpson(
 
 # Visualització dels resultats
 
-La llibreria ofereix dues maneres principals de visualitzar les solucions generades pels mètodes numèrics:
+La llibreria ofereix tres maneres d'examinar les solucions generades pels mètodes numèrics:
 
 * **`show()`**: és la manera estàndard de mostrar resultats. Rep la sortida de qualsevol mètode implementat i n'imprimeix una versió ben formatada directament al terminal.
 * **`compare()`**: serveix per avaluar dos o més resultats un al costat de l'altre. Genera una taula comparativa de totes les sortides dels mètodes indicats.
   * **Sortida**: la taula resultant s'imprimeix al terminal i també es desa en un fitxer `.txt` per consultar-la més endavant.
   * **Ús**: per a més informació sobre el format de l'entrada, consulteu el *docstring* de la funció.
+* **`to_arrays()`**: converteix una llista de resultats en arrays de NumPy, a punt per dibuixar amb matplotlib. Retorna `(t, y, error)` per a una solució d'EDO i `(n, value, error)` per a una integració; els errors que no s'han calculat es converteixen en `NaN`.
+
+```python
+import matplotlib.pyplot as plt
+from helpers import to_arrays
+
+t, y, error = to_arrays(solver.solve(tf=2, h=0.1))
+plt.plot(t, y)
+
+n, value, error = to_arrays(method.integrate(f, a, b))  # mode ADAPTIVE
+plt.loglog(n, error)
+```
 
 ---
 

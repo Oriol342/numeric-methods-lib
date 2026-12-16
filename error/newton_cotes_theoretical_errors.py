@@ -177,4 +177,4 @@ class BooleTheoreticalError(TheoreticalErrorNC):
         except KeyError as e:
             raise ValueError(f"Missing key in context: {e}") from e
 
-        return self.bound * 8 * (b - a) ** 7 / (945 * n**6)
+        return self.bound * 2 * (b - a) ** 7 / (945 * n**6)

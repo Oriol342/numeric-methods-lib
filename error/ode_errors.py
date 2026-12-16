@@ -93,8 +93,15 @@ class EmbeddedError(IterativeErrorCriterion):
 
 class RichardsonExtrapolationError(IterativeErrorCriterion):
     """
-    Error criterion based on comparison between a step of length `h` and two
-    steps of length `h/2`.
+    Richardson extrapolation: estimates the global error of a fixed-step
+    solution by comparing it with the solution computed with half the step.
+
+    For a method of order p, the error of the solution with step h is
+
+        2^p * |y_h - y_(h/2)| / (2^p - 1).
+
+    The solvers compute the solution with step h/2 automatically when this
+    criterion is selected.
     """
 
     def compute(
@@ -105,14 +112,14 @@ class RichardsonExtrapolationError(IterativeErrorCriterion):
         context: dict | None = None,
     ) -> float | None:
         """
-        Computes the norm between two `y` values of different methods.
+        Estimates the error of the solution with step `h`.
 
         Parameters
         ----------
-        prev : float, optional
-            Result of the step of length `h`.
-        current : float, optimal
-            Result of the two steps of length `h/2`.
+        prev : float | np.ndarray, optional
+            Solution with step `h` at some time t.
+        current : float | np.ndarray, optional
+            Solution with step `h/2` at the same time t.
         context : dict, optional
             Dictionary that contains additional information that may be needed
             for some error methods.
@@ -121,8 +128,8 @@ class RichardsonExtrapolationError(IterativeErrorCriterion):
         Returns
         -------
         float
-            The difference between the results of the two types of steps.
-            Returns `None` if `prev` or `current` is unavailable.
+            Estimated error of `prev`. Returns `None` if `prev` or `current`
+            is unavailable.
         """
         if prev is None or current is None:
             return None
@@ -132,6 +139,7 @@ class RichardsonExtrapolationError(IterativeErrorCriterion):
         except KeyError as e:
             raise ValueError(f"Missing key in context: {e}") from e
 
-        factor = 2**p - 1
-        error_vector = (current - prev) / factor
-        return np.linalg.norm(error_vector)
+        if p < 1:
+            raise ValueError("Richardson extrapolation needs the order `p` of the method (p >= 1).")
+
+        return 2**p * np.linalg.norm(np.asarray(prev) - np.asarray(current)) / (2**p - 1)

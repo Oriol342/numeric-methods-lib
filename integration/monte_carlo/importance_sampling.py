@@ -12,6 +12,12 @@ class ImportanceSampling(MonteCarlo):
     Importance Sampling Monte Carlo's integration rule.
     """
 
+    supports_composite = False
+    simple_only_reason = (
+        "`g_pdf` is a density on the whole interval, not on each subinterval. "
+        "Increase `samples` for more accuracy."
+    )
+
     def __init__(
         self,
         mode: IntegrationMode = IntegrationMode.SIMPLE,
@@ -85,17 +91,5 @@ class ImportanceSampling(MonteCarlo):
     def _compute_composite(
         self, f: Callable[[float], float], a: float, b: float, n_samples: int, n: int
     ) -> tuple[float, dict]:
-        x = self._partition(a, b, n)[1]
-        total_value = 0
-        variances = []
-
-        for i in range(n):
-            val, context = self._compute_simple(f, x[i], x[i + 1], n_samples)
-            total_value += val
-            variances.append(context["s"] ** 2)
-
-        global_s = np.sqrt(np.mean(variances))
-
-        context = {"n": n * n_samples, "s": global_s}
-
-        return total_value, context
+        # Unreachable: integrate() only accepts IntegrationMode.SIMPLE.
+        raise NotImplementedError(self.simple_only_reason)
