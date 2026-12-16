@@ -36,8 +36,9 @@ def test_show_single_integration_result(capsys):
 
 
 def test_show_single_ode_result(capsys):
-    show(Euler(f=lambda y, t: y, y0=1.0, t0=0.0).solve(tf=0.5, h=0.5))
-    assert "1.5" in capsys.readouterr().out
+    last_step = Euler(f=lambda y, t: y, y0=1.0, t0=0.0).solve(tf=0.5, h=0.5)[-1]
+    show([last_step])
+    assert "y(0.5000000000) = 1.5000000000" in capsys.readouterr().out
 
 
 def test_show_rejects_empty_and_unknown_results():
@@ -80,5 +81,16 @@ def test_compare_integrators_writes_a_file(tmp_path):
 def test_show_single_ode_result_of_a_system(capsys):
     import numpy as np
 
-    show(Euler(f=lambda y, t: -y, y0=np.array([1.0, 2.0]), t0=0.0).solve(tf=0.5, h=0.5))
-    assert "0.5" in capsys.readouterr().out
+    last_step = Euler(f=lambda y, t: -y, y0=np.array([1.0, 2.0]), t0=0.0).solve(tf=0.5, h=0.5)[-1]
+    show([last_step])
+    assert "y(0.5000000000) = [0.5 1. ]" in capsys.readouterr().out
+
+
+def test_compare_interpolators_writes_a_file(tmp_path):
+    from interpolation.polynomial import LagrangeInterpolation
+
+    x, y = [0.0, 1.0, 2.0], [1.0, 3.0, 5.0]
+    methods = [NewtonInterpolation(), LagrangeInterpolation()]
+    output = tmp_path / "interpolators.txt"
+    compare([(m, m.fit(x, y)) for m in methods], filename=str(output))
+    assert output.read_text().strip()

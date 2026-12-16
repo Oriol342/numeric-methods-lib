@@ -66,7 +66,7 @@ class AbsoluteDifferenceError(IterativeErrorCriterion):
         current : float
             Current value of the approximation.
         context : dict, optional
-            Dictionary that contains aditional information that may be needed
+            Dictionary that contains additional information that may be needed
             for some error methods.
             Contains integration bounds, n value, method name and function.
 
@@ -101,7 +101,7 @@ class RelativeDifferenceError(IterativeErrorCriterion):
         current : float
             Current value of the approximation.
         context : dict, optional
-            Dictionary that contains aditional information that may be needed
+            Dictionary that contains additional information that may be needed
             for some error methods.
             Contains integration bounds, n value, method name and function.
 

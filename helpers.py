@@ -146,7 +146,7 @@ def print_ode_table(results: list[ODEResult], n_decimals: int = 10):
     else:
         header += f" | {'y(t)':^{col_width}}"
 
-    # Afegir columna d'error si existeix
+    # Add the error column if there is one
     has_error = any(r.error is not None for r in results)
     if has_error:
         header += f" | {'Error':^{col_width}}"
@@ -154,7 +154,7 @@ def print_ode_table(results: list[ODEResult], n_decimals: int = 10):
     print(header)
     print("-" * len(header))
 
-    # Imprimir files
+    # Print the rows
     for res in results:
         row = f"{res.t:^{col_width}.{n_decimals}f}"
 
@@ -353,7 +353,7 @@ def compare_polynomial_interpolators(
     output_lines.append("-" * len(header_gen))
 
     for name, res in results_dict.items():
-        grau = len(res.coefficients) - 1 if "Spline" not in name else 3
+        degree = (len(res.coefficients) if res.coefficients else len(res.x_nodes)) - 1
 
         if res.error is None:
             error_type = "-"
@@ -363,7 +363,7 @@ def compare_polynomial_interpolators(
             error_type = "Function"
 
         output_lines.append(
-            f"{name:^{max_name_len}} | {len(res.x_nodes):^9d} | {grau:^5d} | {error_type:^15}"
+            f"{name:^{max_name_len}} | {len(res.x_nodes):^9d} | {degree:^5d} | {error_type:^15}"
         )
 
     output_lines.append("\n" + "=" * 60 + "\n")
@@ -510,7 +510,7 @@ def compare(
     additional_info : dict
         Dictionary containing additional info that is shown in the comparison
         table. Depending on the type of method compared, the method expects
-        certain perameters:
+        certain parameters:
         - Integration: Expects f (in string format), a, b and error_criterion.
         - Interpolation: Expects a, b and error_criterion.
         - ODE: Expects f (in string format), y0, t0 and error_criterion.
@@ -520,7 +520,7 @@ def compare(
         print("There are no results.")
         return
 
-    results_dict = dict(results)
+    results_dict = {str(name): result for name, result in results}
 
     if isinstance(results[0][1], InterpolationResult):
         compare_polynomial_interpolators(

@@ -18,7 +18,7 @@ class ImportanceSampling(MonteCarlo):
         error_criterion: IterativeErrorCriterion | None = None,
         seed: int | None = None,
         tol: float = 1e-6,
-        max_iter: int = 10000,
+        max_iter: int = 20,
     ):
         super().__init__(mode, error_criterion, seed, tol, max_iter)
         self.g_pdf = None
@@ -35,7 +35,8 @@ class ImportanceSampling(MonteCarlo):
         g_pdf: Callable,
         g_sampler: Callable,
         n: int | None = None,
-    ) -> IntegrationResult:
+        samples: int | None = None,
+    ) -> list[IntegrationResult]:
         """
         Main integration entry point.
 
@@ -53,11 +54,12 @@ class ImportanceSampling(MonteCarlo):
         g_pdf : Callable
             Probability density function of a chosen distribution.
         g_sampler : Callable
-            Function that generates `n` random samples according to the g_pdf
-            distribution.
-            The function has to allow an integer parameter for the `n` value.
+            Function `g_sampler(a, b, n)` that returns `n` random samples in
+            [a, b] distributed according to `g_pdf`.
         n : int, optional
             Number of subintervals used in `FIXED_N` mode.
+        samples : int, optional
+            Number of samples per subinterval. Default is 10000.
 
         Returns
         -------
@@ -66,14 +68,14 @@ class ImportanceSampling(MonteCarlo):
         """
         self.g_pdf = g_pdf
         self.g_sampler = g_sampler
-        return super().integrate(f, a, b, n)
+        return super().integrate(f, a, b, n, samples)
 
     def _compute_simple(
         self, f: Callable, a: float, b: float, n_samples: int
     ) -> tuple[float, float]:
         x_samples = self.g_sampler(a, b, n_samples)
-        fx = [f(x) for x in x_samples]
-        gx = [self.g_pdf(x) for x in x_samples]
+        fx = self._evaluate(f, x_samples)
+        gx = self._evaluate(self.g_pdf, x_samples)
         weights = fx / gx
 
         context = {"n": n_samples, "s": np.std(weights)}

@@ -18,7 +18,7 @@ class HitOrMiss(MonteCarlo):
         error_criterion: IterativeErrorCriterion | None = None,
         seed: int | None = None,
         tol: float = 1e-6,
-        max_iter: int = 10000,
+        max_iter: int = 20,
     ):
         super().__init__(mode, error_criterion, seed, tol, max_iter)
         self.M = None
@@ -28,8 +28,15 @@ class HitOrMiss(MonteCarlo):
         return "Hit-or-Miss"
 
     def integrate(
-        self, f: Callable, a: float, b: float, M: float, m: float = 0, n: int | None = None
-    ) -> IntegrationResult:
+        self,
+        f: Callable,
+        a: float,
+        b: float,
+        M: float,
+        m: float = 0,
+        n: int | None = None,
+        samples: int | None = None,
+    ) -> list[IntegrationResult]:
         """
         Main integration entry point.
 
@@ -50,6 +57,8 @@ class HitOrMiss(MonteCarlo):
             Lower bound of the function `f`.
         n : int, optional
             Number of subintervals used in `FIXED_N` mode.
+        samples : int, optional
+            Number of samples per subinterval. Default is 10000.
 
         Returns
         -------
@@ -58,14 +67,14 @@ class HitOrMiss(MonteCarlo):
         """
         self.M = M
         self.m = m
-        return super().integrate(f, a, b, n)
+        return super().integrate(f, a, b, n, samples)
 
     def _compute_simple(
         self, f: Callable, a: float, b: float, n_samples: int
     ) -> tuple[float, float]:
         x_points = self._generate_samples(a, b, n_samples)
         y_points = self._generate_samples(self.m, self.M, n_samples)
-        fx = [f(x) for x in x_points]
+        fx = self._evaluate(f, x_points)
         positive_hits = np.logical_and(y_points > 0, y_points <= fx)
         negative_hits = np.logical_and(y_points < 0, y_points >= fx)
 
@@ -86,7 +95,7 @@ class HitOrMiss(MonteCarlo):
         total_value = 0
 
         for i in range(n):
-            val, context = self._compute_simple(f, x[i], x[i + 1], n_samples)[1]
+            val, context = self._compute_simple(f, x[i], x[i + 1], n_samples)
             total_value += val
             total_hits_ratio += context["hits"]
 

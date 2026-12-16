@@ -112,3 +112,48 @@ def test_interpolation_with_theoretical_error():
     result = NewtonInterpolation(error_criterion=criterion).fit(X_NODES, Y_NODES)
     assert callable(result.error)
     assert result.error(X_NODES[1]) == 0
+
+
+ALL_METHODS = [
+    *LAGRANGE_LIKE,
+    HermiteInterpolation,
+]
+
+
+def fit(method, x_nodes):
+    x_nodes = np.asarray(x_nodes, dtype=float)
+    if method is HermiteInterpolation:
+        return method().fit(x_nodes, cubic(x_nodes), d_cubic(x_nodes))
+    return method().fit(x_nodes, cubic(x_nodes))
+
+
+@pytest.mark.parametrize("method", ALL_METHODS)
+def test_scalar_input_returns_a_float(method):
+    value = fit(method, X_NODES)(1.5)
+    assert isinstance(value, float)
+    assert value == pytest.approx(cubic(1.5), abs=1e-10)
+
+
+@pytest.mark.parametrize("method", ALL_METHODS)
+def test_array_input_is_evaluated_elementwise(method):
+    points = np.array([[-0.5, 0.0, 1.0], [1.5, 2.0, 3.5]])  # includes nodes
+    values = fit(method, X_NODES)(points)
+    assert values.shape == points.shape
+    np.testing.assert_allclose(values, cubic(points), atol=1e-9)
+
+
+@pytest.mark.parametrize("method", ALL_METHODS)
+def test_list_input_is_evaluated_elementwise(method):
+    np.testing.assert_allclose(fit(method, X_NODES)([0.5, 2.5]), cubic(np.array([0.5, 2.5])))
+
+
+@pytest.mark.parametrize("method", LAGRANGE_LIKE)
+def test_numpy_nodes_can_be_evaluated_at_a_node(method):
+    result = method().fit(np.array(X_NODES), np.array(Y_NODES))
+    assert result(1.0) == pytest.approx(cubic(1.0), abs=1e-12)
+
+
+@pytest.mark.parametrize("method", LAGRANGE_LIKE)
+def test_repeated_nodes_are_rejected(method):
+    with pytest.raises(ValueError, match="distinct"):
+        method().fit([0.0, 1.0, 1.0], [1.0, 2.0, 3.0])

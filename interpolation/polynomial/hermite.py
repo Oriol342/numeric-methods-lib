@@ -41,11 +41,7 @@ class HermiteInterpolation(PolynomialInterpolation):
         InterpolationResult
             The result of the interpolation.
         """
-        if len(x_nodes) != len(y_nodes):
-            raise ValueError("X and Y vectors have to be of the same length.")
-
-        if len(y_nodes) != len(y_prime):
-            raise ValueError("Y vector of nodes and its derivative have to be of the same length.")
+        x_nodes, y_nodes, y_prime = self._prepare_nodes(x_nodes, y_nodes, y_prime)
         n = len(x_nodes)
 
         z = np.zeros(2 * n)
@@ -91,11 +87,12 @@ class HermiteInterpolation(PolynomialInterpolation):
 
         expr = " + ".join(terms).replace("+ -", "- ")
 
-        def evaluate(t: float) -> float:
-            res = hermite_coefs[-1]
+        def evaluate(t: float | np.ndarray) -> float | np.ndarray:
+            t = np.asarray(t, dtype=float)
+            res = np.full_like(t, hermite_coefs[-1])
             for i in range(2 * n - 2, -1, -1):
                 res = hermite_coefs[i] + (t - z[i]) * res
-            return res
+            return res[()]
 
         error = self._compute_error(x_nodes, evaluate)
 

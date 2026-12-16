@@ -8,10 +8,10 @@ __pycache__/
 # Tooling caches
 .pytest_cache/
 .ruff_cache/
+.import_linter_cache/
 
-# Output of helpers.compare()
+# Tables exported by helpers.compare() (e.g. Results.txt in the README examples)
 *.txt
-!requirements*.txt
 
 # Editors / OS
 .vscode/

@@ -95,11 +95,19 @@ def test_method_has_its_theoretical_order(method, order):
     assert observed == pytest.approx(order, abs=0.35)
 
 
-def test_solution_starts_after_t0_and_ends_at_tf():
-    results = RungeKutta4(f=f, y0=Y0, t0=T0).solve(tf=TF, h=0.1)
-    assert results[0].t == pytest.approx(0.1)
+@pytest.mark.parametrize("method", [m for m, _ in METHODS])
+def test_solution_starts_at_the_initial_condition_and_ends_at_tf(method):
+    results = make(method).solve(tf=TF, h=0.1)
+    assert (results[0].t, results[0].y, results[0].error) == (T0, Y0, None)
     assert results[-1].t == pytest.approx(TF)
-    assert len(results) == 20
+    assert len(results) == 21
+
+
+def test_rkf45_starts_at_the_initial_condition():
+    results = RungeKuttaFehlberg45(f=f, y0=Y0, t0=T0, error_criterion=EmbeddedError()).solve(
+        tf=TF, h=0.1
+    )
+    assert (results[0].t, results[0].y, results[0].error) == (T0, Y0, None)
 
 
 def test_system_of_equations():
@@ -126,7 +134,7 @@ def test_step_must_be_positive(h):
 def test_grid_has_no_floating_point_drift():
     # np.arange(1.0, 1.3 + 0.1, 0.1) yields an extra point past 1.3
     results = Euler(f=f, y0=1.0, t0=1.0).solve(tf=1.3, h=0.1)
-    assert len(results) == 3
+    assert len(results) == 4  # t0 and three steps
     assert results[-1].t == 1.3
 
 
@@ -147,7 +155,7 @@ def test_rkf45_reaches_tf_within_tolerance():
     )
     assert results[-1].t == pytest.approx(TF)
     assert results[-1].y == pytest.approx(exact(TF), abs=1e-6)
-    assert all(r.error <= 1e-8 for r in results)
+    assert all(r.error <= 1e-8 for r in results[1:])
 
 
 @pytest.mark.parametrize("method", [Euler, RungeKutta4, AdamsBashforth3, AdamsMoulton4])
@@ -157,3 +165,25 @@ def test_fixed_step_solver_with_global_error(method):
         if r.error is not None:  # multi-step methods also report the initial point
             assert r.error == pytest.approx(abs(r.y - exact(r.t)))
     assert results[-1].error is not None
+
+
+def test_condition_checks_do_not_touch_the_global_random_state():
+    np.random.seed(123)
+    expected = np.random.rand(3)
+
+    np.random.seed(123)
+    Euler(f=f, y0=Y0, t0=T0)
+    RungeKutta4(f=lambda y, t: -y, y0=np.array([1.0, 2.0]), t0=T0)
+    np.testing.assert_array_equal(np.random.rand(3), expected)
+
+
+def test_condition_checks_are_reproducible():
+    # A borderline function must always get the same verdict.
+    def verdict():
+        try:
+            Euler(f=lambda y, t: 1e5 * y, y0=1.0, t0=0.0)
+            return "accepted"
+        except ValueError:
+            return "rejected"
+
+    assert len({verdict() for _ in range(5)}) == 1

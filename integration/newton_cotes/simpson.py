@@ -18,7 +18,7 @@ class Simpson(NewtonCotes):
         mode: IntegrationMode = IntegrationMode.SIMPLE,
         error_criterion: IterativeErrorCriterion | None = None,
         tol: float = 1e-6,
-        max_iter: int = 10000,
+        max_iter: int = 20,
     ):
         super().__init__(mode=mode, error_criterion=error_criterion, tol=tol, max_iter=max_iter)
 
@@ -27,10 +27,6 @@ class Simpson(NewtonCotes):
 
     @property
     def recommended_n(self):
-        return 2
-
-    @property
-    def recommended_step(self):
         return 2
 
     def _validate_n(self, n: int) -> None:
@@ -53,9 +49,10 @@ class Simpson(NewtonCotes):
     def _compute_composite(self, f: Callable[[float], float], a: float, b: float, n: int) -> float:
 
         h, x = self._partition(a, b, n)
-        total = f(x[0]) + f(x[-1])
-
-        total += 4 * sum(f(x[i]) for i in range(1, n, 2))
-        total += 2 * sum(f(x[i]) for i in range(2, n, 2))
+        fx = self._evaluate(f, x)
+        # Weights: 1, 4, 2, 4, 2, ..., 4, 1
+        total = fx[0] + fx[-1]
+        total += 4 * fx[1:-1:2].sum()
+        total += 2 * fx[2:-1:2].sum()
 
         return h * total / 3

@@ -36,9 +36,7 @@ class NewtonInterpolation(PolynomialInterpolation):
             The result of the interpolation.
 
         """
-        if len(x_nodes) != len(y_nodes):
-            raise ValueError("X and Y vectors have to be of the same length.")
-
+        x_nodes, y_nodes = self._prepare_nodes(x_nodes, y_nodes)
         n = len(x_nodes)
 
         coef = np.zeros([n, n])
@@ -69,11 +67,12 @@ class NewtonInterpolation(PolynomialInterpolation):
 
         expr = " + ".join(terms).replace("+ -", "- ")
 
-        def evaluate(t: float) -> float:
-            res = newton_coefs[-1]
+        def evaluate(t: float | np.ndarray) -> float | np.ndarray:
+            t = np.asarray(t, dtype=float)
+            res = np.full_like(t, newton_coefs[-1])
             for i in range(n - 2, -1, -1):
                 res = newton_coefs[i] + (t - x_nodes[i]) * res
-            return res
+            return res[()]
 
         error = self._compute_error(x_nodes, evaluate)
 

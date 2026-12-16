@@ -18,7 +18,7 @@ class Trapezoidal(NewtonCotes):
         mode: IntegrationMode = IntegrationMode.SIMPLE,
         error_criterion: IterativeErrorCriterion | None = None,
         tol: float = 1e-6,
-        max_iter: int = 10000,
+        max_iter: int = 20,
     ):
         super().__init__(mode=mode, error_criterion=error_criterion, tol=tol, max_iter=max_iter)
 
@@ -29,10 +29,6 @@ class Trapezoidal(NewtonCotes):
     def recommended_n(self):
         return 1
 
-    @property
-    def recommended_step(self):
-        return 1
-
     def _compute_simple(self, f: Callable[[float], float], a: float, b: float) -> float:
 
         return (b - a) * (f(a) + f(b)) / 2
@@ -40,6 +36,8 @@ class Trapezoidal(NewtonCotes):
     def _compute_composite(self, f: Callable[[float], float], a: float, b: float, n: int) -> float:
 
         h, x = self._partition(a, b, n)
-        total = f(x[0]) + f(x[-1]) + 2 * sum(f(x[i]) for i in range(1, n))
+        fx = self._evaluate(f, x)
+        # Weights: 1, 2, 2, ..., 2, 1
+        total = fx[0] + fx[-1] + 2 * fx[1:-1].sum()
 
         return h * total / 2

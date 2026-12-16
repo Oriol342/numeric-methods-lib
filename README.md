@@ -62,6 +62,13 @@ Supported error criteria:
 * Error with respect to a known exact value
 * Theoretical error estimation
 
+The integrand is evaluated on all the points at once when it accepts NumPy arrays (`np.exp`, `lambda x: x**2`...), which is much faster. Functions that only accept scalars (`math.exp`, a function with an `if` on `x`...) also work: they are evaluated point by point.
+
+Gauss–Chebyshev and Gauss–Hermite compute *weighted* integrals and only support the `SIMPLE` mode (increase `degree` for more accuracy), since their weight function does not split into subintervals:
+
+* Gauss–Chebyshev: ∫ₐᵇ f(x) / √((x − a)(b − x)) dx.
+* Gauss–Hermite: ∫ f(x)·e^(−x²) dx over the whole real line, so it is called without bounds: `GaussHermite(5).integrate(f)`.
+
 ---
 
 ## Polynomial Interpolation
@@ -73,6 +80,13 @@ Implemented interpolation approaches:
 * Barycentric Lagrange interpolation
 * Vandermonde interpolation
 * Hermite interpolation
+
+The resulting interpolant can be evaluated at a single point (returns a `float`) or at a list or NumPy array of points of any shape (returns an array of the same shape), which makes plotting straightforward:
+
+```python
+xs = np.linspace(0, 2, 200)
+plt.plot(xs, result(xs))
+```
 
 Supported error criteria:
 
@@ -95,7 +109,7 @@ Implemented methods:
 * Adams-Bashforth-Moulton methods
 * Runge-Kutta-Fehlberg method
 
-Fixed-step solvers require `tf - t0` to be an integer multiple of the step `h`, so that the last point lands exactly on `tf`; otherwise `solve()` raises `ValueError`. The adaptive RKF45 solver has no such restriction.
+`solve()` returns one result per grid point, starting with the initial condition `(t0, y0)`, whose error is `None`. Fixed-step solvers require `tf - t0` to be an integer multiple of the step `h`, so that the last point lands exactly on `tf`; otherwise `solve()` raises `ValueError`. The adaptive RKF45 solver has no such restriction.
 
 Supported error criteria:
 
@@ -355,7 +369,11 @@ result = method.integrate(f, a, b, n=100)
 
 ## ADAPTIVE
 
-Automatically refines the approximation until convergence.
+Automatically refines the approximation until convergence: the number of subintervals doubles at every iteration (`n0, 2·n0, 4·n0, …`) until the error criterion falls below `tol`.
+
+* An `error_criterion` is required; without one, `integrate()` raises `ValueError`.
+* `max_iter` (default 20) is the maximum number of refinements. `n` is also capped at `IntegrationMethod.MAX_SUBINTERVALS` (2²², counted in total samples for Monte Carlo).
+* If `tol` is not reached, a `RuntimeWarning` is emitted and all the approximations computed are returned.
 
 ```python
 from error import AbsoluteDifferenceError
@@ -364,7 +382,6 @@ method = Simpson(
     mode=IntegrationMode.ADAPTIVE,
     error_criterion=AbsoluteDifferenceError(),  # Needed for ADAPTIVE mode
     tol=1e-10,
-    max_iter=1000,
 )
 ```
 
@@ -425,7 +442,6 @@ method = Trapezoidal(
     mode=IntegrationMode.ADAPTIVE,
     error_criterion=TrapezoidalTheoreticalError(bound=function_bound),
     tol=1e-4,
-    max_iter=1000,
 )
 
 result = method.integrate(f=f, a=0, b=1)

@@ -14,7 +14,7 @@ class MonteCarlo(IntegrationMethod):
         error_criterion: IterativeErrorCriterion | None = None,
         seed: int | None = None,
         tol: float | None = 1e-6,
-        max_iter: int = 10000,
+        max_iter: int = 20,
     ):
         super().__init__(mode, error_criterion, tol, max_iter)
 
@@ -202,48 +202,10 @@ class MonteCarlo(IntegrationMethod):
         self, f: Callable[[float], float], a: float, b: float, n_samples: int
     ) -> list[IntegrationResult]:
         """
-        Iteratively compute composite approximations until convergence or the
-        maximum number of iterations is reached.
-
-        Parameters
-        ----------
-        f : Callable
-            Function to integrate.
-        a : float
-            Lower bound of the integration interval.
-        b : float
-            Upper bound of the integration interval.
-        n_samples : int
-            Number of samples.
-
-        Returns
-        -------
-        List[IntegrationResult]
-            Sequence of approximations generated during the adaptive refinement
-            process.
+        Doubles the number of subintervals (each with `n_samples` samples),
+        starting at 1, until the error criterion is met. The total number of
+        samples is capped at `MAX_SUBINTERVALS`. See `IntegrationMethod._refine`.
         """
-        results = []
-
-        n = 1
-
-        prev_value = None
-
-        for _ in range(self.max_iter + 1):
-            value, context = self._compute_composite(f, a, b, n_samples, n)
-
-            if self.error_criterion is not None:
-                error = self.error_criterion.compute(
-                    prev=prev_value, current=value, context=context
-                )
-            else:
-                error = None
-
-            results.append(IntegrationResult(n, value, error))
-
-            if error is not None and error < self.tol:
-                break
-
-            prev_value = value
-            n += 1
-
-        return results
+        # Cap the total number of samples, not just the number of subintervals.
+        n_max = max(1, self.MAX_SUBINTERVALS // n_samples)
+        return self._refine(lambda n: self._compute_composite(f, a, b, n_samples, n), 1, n_max)

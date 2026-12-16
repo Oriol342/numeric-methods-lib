@@ -43,14 +43,14 @@ class MaxInterpolationError(InterpolationErrorCriterion):
         """
         x_test = np.linspace(a, b, n_points)
         y_true = np.array([self.f(x) for x in x_test])
-        y_pred = np.array([interpolator(x) for x in x_test])
+        y_pred = np.asarray(interpolator(x_test), dtype=float)
 
         return float(np.max(np.abs(y_true - y_pred)))
 
 
 class MeanSquaredInterpolationError(InterpolationErrorCriterion):
     """
-    Error criterion based on the mean sqared error between the real `y` value
+    Error criterion based on the mean squared error between the real `y` value
     and the interpolator function `y` value in a given interval.
 
     Attributes
@@ -64,7 +64,7 @@ class MeanSquaredInterpolationError(InterpolationErrorCriterion):
 
     def compute(self, *, interpolator: Callable, a: float, b: float, n_points: int = 1000) -> float:
         """
-        Compute the error based on the mean sqared error between the real `y`
+        Compute the error based on the mean squared error between the real `y`
         value and the interpolator function `y` value in a given interval.
 
         Parameters
@@ -85,7 +85,7 @@ class MeanSquaredInterpolationError(InterpolationErrorCriterion):
         """
         x_test = np.linspace(a, b, n_points)
         y_true = np.array([self.f(x) for x in x_test])
-        y_pred = np.array([interpolator(x) for x in x_test])
+        y_pred = np.asarray(interpolator(x_test), dtype=float)
 
         return float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
 

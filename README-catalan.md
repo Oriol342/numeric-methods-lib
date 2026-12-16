@@ -62,6 +62,13 @@ Criteris d'error disponibles:
 * Error respecte d'un valor exacte conegut
 * Estimació de l'error teòric
 
+La funció a integrar s'avalua en tots els punts de cop quan accepta arrays de NumPy (`np.exp`, `lambda x: x**2`...), cosa que és molt més ràpida. Les funcions que només accepten escalars (`math.exp`, una funció amb un `if` sobre `x`...) també funcionen: s'avaluen punt per punt.
+
+Gauss–Chebyshev i Gauss–Hermite calculen integrals *amb pes* i només admeten el mode `SIMPLE` (augmenteu `degree` per obtenir més precisió), ja que la seva funció de pes no es pot dividir en subintervals:
+
+* Gauss–Chebyshev: ∫ₐᵇ f(x) / √((x − a)(b − x)) dx.
+* Gauss–Hermite: ∫ f(x)·e^(−x²) dx sobre tota la recta real, de manera que es crida sense límits: `GaussHermite(5).integrate(f)`.
+
 ---
 
 ## Interpolació polinòmica
@@ -73,6 +80,13 @@ Mètodes d'interpolació implementats:
 * Interpolació de Lagrange baricèntrica
 * Interpolació de Vandermonde
 * Interpolació d'Hermite
+
+L'interpolant resultant es pot avaluar en un sol punt (retorna un `float`) o en una llista o array de NumPy de punts de qualsevol forma (retorna un array de la mateixa forma), cosa que en facilita la representació gràfica:
+
+```python
+xs = np.linspace(0, 2, 200)
+plt.plot(xs, result(xs))
+```
 
 Criteris d'error disponibles:
 
@@ -95,7 +109,7 @@ Mètodes implementats:
 * Mètodes d'Adams-Bashforth-Moulton
 * Mètode de Runge-Kutta-Fehlberg
 
-Els solucionadors de pas fix requereixen que `tf - t0` sigui un múltiple enter del pas `h`, perquè l'últim punt caigui exactament a `tf`; altrament, `solve()` llança un `ValueError`. El solucionador adaptatiu RKF45 no té aquesta restricció.
+`solve()` retorna un resultat per a cada punt de la malla, començant per la condició inicial `(t0, y0)`, que té error `None`. Els solucionadors de pas fix requereixen que `tf - t0` sigui un múltiple enter del pas `h`, perquè l'últim punt caigui exactament a `tf`; altrament, `solve()` llança un `ValueError`. El solucionador adaptatiu RKF45 no té aquesta restricció.
 
 Criteris d'error disponibles:
 
@@ -355,7 +369,11 @@ result = method.integrate(f, a, b, n=100)
 
 ## ADAPTIVE
 
-Refina automàticament l'aproximació fins que convergeix.
+Refina automàticament l'aproximació fins que convergeix: el nombre de subintervals es dobla a cada iteració (`n0, 2·n0, 4·n0, …`) fins que el criteri d'error queda per sota de `tol`.
+
+* Cal un `error_criterion`; sense, `integrate()` llança un `ValueError`.
+* `max_iter` (20 per defecte) és el nombre màxim de refinaments. A més, `n` està limitat per `IntegrationMethod.MAX_SUBINTERVALS` (2²², comptat en mostres totals a Monte Carlo).
+* Si no s'arriba a `tol`, s'emet un `RuntimeWarning` i es retornen totes les aproximacions calculades.
 
 ```python
 from error import AbsoluteDifferenceError
@@ -364,7 +382,6 @@ method = Simpson(
     mode=IntegrationMode.ADAPTIVE,
     error_criterion=AbsoluteDifferenceError(),  # Necessari en mode ADAPTIVE
     tol=1e-10,
-    max_iter=1000,
 )
 ```
 
@@ -425,7 +442,6 @@ method = Trapezoidal(
     mode=IntegrationMode.ADAPTIVE,
     error_criterion=TrapezoidalTheoreticalError(bound=function_bound),
     tol=1e-4,
-    max_iter=1000,
 )
 
 result = method.integrate(f=f, a=0, b=1)

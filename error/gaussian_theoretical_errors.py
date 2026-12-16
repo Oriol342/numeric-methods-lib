@@ -98,7 +98,7 @@ class GaussLegendreTheoreticalError(TheoreticalErrorGauss):
         try:
             a = context["a"]
             b = context["b"]
-            n_subiintervals = context["n"]
+            n_subintervals = context["n"]
         except KeyError as e:
             raise ValueError(f"Missing key in context: {e}") from e
 
@@ -108,9 +108,10 @@ class GaussLegendreTheoreticalError(TheoreticalErrorGauss):
             * self.bound
             / ((2 * n + 1) * (math.factorial(2 * n)) ** 3)
         )
-        rescaled_error = (((b - a) / (2 * n_subiintervals)) ** (2 * n + 1)) * error
-
-        return rescaled_error
+        # Each of the m subintervals of width h = (b - a) / m contributes
+        # (h / 2)^(2n + 1) * error, so the composite bound is m times that.
+        h = (b - a) / n_subintervals
+        return n_subintervals * (h / 2) ** (2 * n + 1) * error
 
 
 class GaussHermiteTheoreticalError(TheoreticalErrorGauss):
@@ -146,15 +147,8 @@ class GaussHermiteTheoreticalError(TheoreticalErrorGauss):
     ):
         n = self.degree
 
-        try:
-            n_subiintervals = context["n"]
-        except KeyError as e:
-            raise ValueError(f"Missing key in context: {e}") from e
-
-        error = np.pi * math.factorial(n) * self.bound / ((2**n) * math.factorial(2 * n))
-        rescaled_error = ((1 / (2 * n_subiintervals)) ** (2 * n + 1)) * error
-
-        return rescaled_error
+        # Gauss-Hermite works on the whole real line: no interval to rescale.
+        return math.factorial(n) * np.sqrt(np.pi) * self.bound / (2**n * math.factorial(2 * n))
 
 
 class GaussChebyshevTheoreticalError(TheoreticalErrorGauss):
@@ -193,11 +187,11 @@ class GaussChebyshevTheoreticalError(TheoreticalErrorGauss):
         try:
             a = context["a"]
             b = context["b"]
-            n_subiintervals = context["n"]
         except KeyError as e:
             raise ValueError(f"Missing key in context: {e}") from e
 
-        error = np.pi * self.bound / ((2 ** (n - 1)) * math.factorial(2 * n))
-        rescaled_error = ((b - a) / (2 * n_subiintervals)) ** (2 * n + 1) * error
-
-        return rescaled_error
+        # On [-1, 1]: pi * M / (2^(2n - 1) (2n)!). Mapping [a, b] onto [-1, 1]
+        # scales the 2n-th derivative by ((b - a) / 2)^(2n); the weight's
+        # Jacobian cancels, so there is no extra factor.
+        error = np.pi * self.bound / (2 ** (2 * n - 1) * math.factorial(2 * n))
+        return ((b - a) / 2) ** (2 * n) * error

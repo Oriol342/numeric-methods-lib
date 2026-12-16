@@ -41,7 +41,7 @@ class AdamsMoulton4(CauchyProblemSolver):
     tol : float, default = 1e-6
         Tolerance for fix-point convergence.
     max_iter : int, default = 1000
-        Maximum itertions for fix-point convergence.
+        Maximum iterations for fix-point convergence.
 
     """
 
