@@ -1,7 +1,9 @@
+from collections.abc import Callable
+
 import numpy as np
 
 from error import IterativeErrorCriterion
-from integration import IntegrationMode
+from integration import IntegrationMode, IntegrationResult
 from integration.gaussian import GaussianMethod
 
 
@@ -9,9 +11,15 @@ class GaussHermite(GaussianMethod):
     """
     Gauss-Hermite's Gaussian integration rule.
 
-    Implements both the simple and composite versions of the Gauss-Hermite's
-    rule for numerical integration.
+    Approximates the weighted integral over the whole real line
+
+        integral over (-inf, inf) of f(x) * exp(-x^2) dx.
+
+    Only IntegrationMode.SIMPLE is supported, and the integration bounds are
+    always (-inf, inf).
     """
+
+    supports_composite = False
 
     def __init__(
         self,
@@ -19,14 +27,14 @@ class GaussHermite(GaussianMethod):
         mode=IntegrationMode.SIMPLE,
         error_criterion: IterativeErrorCriterion | None = None,
         tol=0.000001,
-        max_iter=10000,
+        max_iter=20,
     ):
         super().__init__(degree, mode, error_criterion, tol, max_iter)
 
     def __str__(self):
         return "Gauss-Hermite"
 
-    def _get_diagonal_coeficients(self) -> tuple[np.ndarray, np.ndarray, float]:
+    def _get_diagonal_coefficients(self) -> tuple[np.ndarray, np.ndarray, float]:
         """
         Computes the recurrence coefficients for the Jacobi matrix for the
         Gauss-Hermite method.
@@ -48,3 +56,38 @@ class GaussHermite(GaussianMethod):
         mu_0 = np.sqrt(np.pi)
 
         return alpha, beta, mu_0
+
+    def integrate(
+        self,
+        f: Callable[[float], float],
+        a: float = -np.inf,
+        b: float = np.inf,
+        n: int | None = None,
+    ) -> list[IntegrationResult]:
+        """
+        Approximates the integral of f(x) * exp(-x^2) over the real line.
+
+        Parameters
+        ----------
+        f : Callable
+            Function multiplied by the weight exp(-x^2).
+        a, b : float, default = -inf, inf
+            Kept for a uniform interface; they must be -inf and inf.
+        n : int, optional
+            Not used: only IntegrationMode.SIMPLE is supported.
+
+        Returns
+        -------
+        list[IntegrationResult]
+            A list with the single result.
+        """
+        if not (a == -np.inf and b == np.inf):
+            raise ValueError(
+                "Gauss-Hermite integrates f(x) * exp(-x^2) over the whole real line: "
+                "`a` and `b` must be -inf and inf (the default)."
+            )
+        return super().integrate(f, a, b, n)
+
+    def _compute_simple(self, f: Callable[[float], float], a: float, b: float) -> float:
+        # The nodes and weights already refer to (-inf, inf): no change of variables.
+        return float(self.weights @ self._evaluate(f, self.nodes))

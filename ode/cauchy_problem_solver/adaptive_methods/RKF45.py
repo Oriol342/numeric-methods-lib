@@ -9,7 +9,7 @@ from ode.cauchy_problem_solver import CauchyProblemSolver
 
 class RungeKuttaFehlberg45(CauchyProblemSolver):
     """
-    Runge-Kuttas-Fehlberg's method for Initial Value Problem solving.
+    Runge-Kutta-Fehlberg's method for Initial Value Problem solving.
 
     Adaptive method.
 
@@ -48,7 +48,7 @@ class RungeKuttaFehlberg45(CauchyProblemSolver):
     ):
         if not (isinstance(error_criterion, EmbeddedError)):
             raise ValueError(
-                "ODE method 'Runge-Kutta Fehlberg' can only be used with the error criterion 'EmbededError'."
+                "ODE method 'Runge-Kutta Fehlberg' can only be used with the error criterion 'EmbeddedError'."
             )
 
         super().__init__(f, y0, t0, error_criterion, 4, check_cond)
@@ -77,7 +77,7 @@ class RungeKuttaFehlberg45(CauchyProblemSolver):
         """
         t = self.t0
         y = self.y0
-        results = []
+        results = [ODEResult(t, y, None)]
 
         while t < tf:
             if t + h > tf:

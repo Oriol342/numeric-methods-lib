@@ -93,7 +93,7 @@ class AdamsBashforthMoulton4(CauchyProblemSolver):
     def phi(self, y: float, t: float, h: float) -> float | np.ndarray:
         """
         Computing function for the ABM4 method. Computes the next `y` value
-        using the PECE methdodology. The last evaluation is done outside in the
+        using the PECE methodology. The last evaluation is done outside in the
         `solve` function.
 
         Parameters

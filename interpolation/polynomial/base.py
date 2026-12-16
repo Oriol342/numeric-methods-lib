@@ -22,6 +22,43 @@ class PolynomialInterpolation(InterpolationMethod):
     def __init__(self, error_criterion: InterpolationErrorCriterion | None = None):
         self.error_criterion = error_criterion
 
+    @staticmethod
+    def _prepare_nodes(
+        x_nodes: list[float] | np.ndarray, *values: list[float] | np.ndarray
+    ) -> tuple[np.ndarray, ...]:
+        """
+        Converts the nodes and their values to float arrays and validates them.
+
+        Parameters
+        ----------
+        x_nodes : list | np.ndarray
+            Independent variable nodes.
+        *values : list | np.ndarray
+            Arrays that must have one entry per node (values, derivatives...).
+
+        Returns
+        -------
+        tuple[np.ndarray, ...]
+            `x_nodes` followed by each of `values`, as 1-D float arrays.
+
+        Raises
+        ------
+        ValueError
+            If the arrays have different lengths, there are no nodes, or two
+            nodes coincide.
+        """
+        x = np.asarray(x_nodes, dtype=float).ravel()
+        arrays = [np.asarray(v, dtype=float).ravel() for v in values]
+
+        if x.size == 0:
+            raise ValueError("At least one node is needed.")
+        if any(v.size != x.size for v in arrays):
+            raise ValueError("All node vectors must have the same length.")
+        if np.unique(x).size != x.size:
+            raise ValueError("The interpolation nodes must be distinct.")
+
+        return (x, *arrays)
+
     def _compute_error(
         self, x_points: float | np.ndarray, interpolator: Callable
     ) -> float | Callable | None:
@@ -40,7 +77,7 @@ class PolynomialInterpolation(InterpolationMethod):
         float | callable | None
             Returns float if the `error_criterion` is `MaxInterpolationError`
             or `MeanSquaredInterpolationError`. Returns the error function if
-            `error_criterion` is `TheroeticalInterpolationError`.
+            `error_criterion` is `TheoreticalInterpolationError`.
             Returns `None` if there is no error criterion.
         """
 

@@ -27,6 +27,9 @@ class CauchyProblemSolver(ABC):
         Initial time.
     """
 
+    CHECK_SEED = 0
+    """Seed of the private generator used by the existence and uniqueness checks."""
+
     def __init__(
         self,
         f: Callable,
@@ -59,15 +62,22 @@ class CauchyProblemSolver(ABC):
         ValueError
             If the function is not continuous or not locally Lipschitz.
         """
-        self._is_locally_continuous()
-        self._is_locally_lipschitz()
+        # A private, seeded generator: the checks are reproducible and never
+        # alter the global NumPy random state of the user.
+        rng = np.random.default_rng(self.CHECK_SEED)
+        self._is_locally_continuous(rng)
+        self._is_locally_lipschitz(rng)
 
-    def _is_locally_continuous(self, step: float = 1e-6, samples: int = 50) -> None:
+    def _is_locally_continuous(
+        self, rng: np.random.Generator, step: float = 1e-6, samples: int = 50
+    ) -> None:
         """
         Heuristically checks if the function `f` is locally continuous near (y0, t0).
 
         Parameters
         ----------
+        rng : np.random.Generator
+            Random generator used to sample the neighborhood.
         step : float, optional
             The radius of the neighborhood to sample around `y0`, by default 1e-6.
         samples : int, optional
@@ -84,31 +94,33 @@ class CauchyProblemSolver(ABC):
             base_value = np.array(self.f(y0_arr, self.t0))
         except Exception as e:
             raise ValueError(
-                f"No es pot avaluar la funció al punt inicial ({self.y0}, {self.t0}): {e}"
+                f"Cannot evaluate f at the initial point (y0={self.y0}, t0={self.t0}): {e}"
             ) from e
 
         if not np.all(np.isfinite(base_value)):
-            raise ValueError("La funció retorna valors no finits (NaN o Inf) al punt inicial.")
+            raise ValueError("f returns non-finite values (NaN or Inf) at the initial point.")
 
         for _ in range(samples):
-            dy = (np.random.rand(*y0_arr.shape) - 0.5) * 2 * step
+            dy = rng.uniform(-step, step, size=y0_arr.shape)
             new_y = y0_arr + dy
 
             try:
                 value = np.array(self.f(new_y, self.t0))
 
                 if not np.all(np.isfinite(value)):
-                    raise ValueError(f"Discontinuïtat detectada prop de {self.y0}: Valor no finit.")
+                    raise ValueError(f"Discontinuity detected near y0={self.y0}: non-finite value.")
 
                 if np.linalg.norm(value - base_value) > 1e6:
                     raise ValueError(
-                        f"Variació extrema detectada prop de {self.y0}. Possible salt o asímptota."
+                        f"Extreme variation detected near y0={self.y0}: possible jump or asymptote."
                     )
 
             except Exception as e:
-                raise ValueError(f"Error en avaluar la funció prop de {self.y0}: {e}") from e
+                raise ValueError(f"f is not locally continuous near y0={self.y0}: {e}") from e
 
-    def _is_locally_lipschitz(self, step: float = 1e-4, samples: int = 100) -> None:
+    def _is_locally_lipschitz(
+        self, rng: np.random.Generator, step: float = 1e-4, samples: int = 100
+    ) -> None:
         r"""
         Heuristically estimates the Lipschitz constant of `f` near `y0`.
 
@@ -117,6 +129,8 @@ class CauchyProblemSolver(ABC):
 
         Parameters
         ----------
+        rng : np.random.Generator
+            Random generator used to sample the neighborhood.
         step : float, optional
             The radius for random sampling, by default 1e-4.
         samples : int, optional
@@ -132,8 +146,8 @@ class CauchyProblemSolver(ABC):
         y0_arr = np.array(self.y0, dtype=float)
 
         for _ in range(samples):
-            dy1 = (np.random.rand(*y0_arr.shape) - 0.5) * 2 * step
-            dy2 = (np.random.rand(*y0_arr.shape) - 0.5) * 2 * step
+            dy1 = rng.uniform(-step, step, size=y0_arr.shape)
+            dy2 = rng.uniform(-step, step, size=y0_arr.shape)
 
             y1 = y0_arr + dy1
             y2 = y0_arr + dy2
@@ -150,8 +164,8 @@ class CauchyProblemSolver(ABC):
 
         if max_ratio > 1e8:
             raise ValueError(
-                f"Possible violació de la condició de Lipschitz prop de {self.y0}. "
-                f"Constant estimada massa gran: {max_ratio}"
+                f"f may not be Lipschitz near y0={self.y0}: "
+                f"the estimated constant is too large ({max_ratio:.3g})."
             )
 
     def _time_grid(self, tf: float, h: float) -> np.ndarray:
@@ -194,14 +208,14 @@ class CauchyProblemSolver(ABC):
 
     def _compute_error(self, t: np.ndarray | list, Y: np.ndarray | list, i: int) -> float | None:
         """
-        Computes the error of the current aproximation.
+        Computes the error of the current approximation.
 
         Parameters
         ----------
         t : np.ndarray | list
             Array or list containing time values.
         Y : np.ndarray | list
-            Array or list containing aproximation values.
+            Array or list containing approximation values.
         i : int
             Iteration number.
 
@@ -233,14 +247,14 @@ class CauchyProblemSolver(ABC):
         Returns
         -------
         list[ODEResult]
-            A list containing the computed values of `y` for each time step and
-            the error.
+            One result per grid point, starting with the initial condition
+            (t0, y0), whose error is None.
         """
-        results = []
         t = self._time_grid(tf, h)
         n_steps = len(t)
         Y = np.zeros((n_steps, *np.shape(self.y0)))
         Y[0] = self.y0
+        results = [ODEResult(t[0], Y[0], None)]
 
         for i in range(n_steps - 1):
             Y[i + 1] = Y[i] + h * self.phi(Y[i], t[i], h)

@@ -44,7 +44,7 @@ class IterativeErrorCriterion(ErrorCriterion):
 
 class InterpolationErrorCriterion(ErrorCriterion):
     """
-    Abstract base class for error criteria used to asses the accuracy of a
+    Abstract base class for error criteria used to assess the accuracy of a
     interpolation.
     """
 

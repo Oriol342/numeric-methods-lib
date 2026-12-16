@@ -52,7 +52,7 @@ class Heun(CauchyProblemSolver):
         """
         Stepping function for Upgraded Euler's method.
 
-        This method uses a linear aproximation of the second order taylor
+        This method uses a linear approximation of the second order taylor
         component.
 
         Parameters

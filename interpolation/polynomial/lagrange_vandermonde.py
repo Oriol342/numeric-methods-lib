@@ -36,9 +36,7 @@ class LagrangeVandermondeInterpolation(PolynomialInterpolation):
         InterpolationResult
             The result of the interpolation.
         """
-        if len(x_nodes) != len(y_nodes):
-            raise ValueError("X and Y vectors have to be of the same length.")
-
+        x_nodes, y_nodes = self._prepare_nodes(x_nodes, y_nodes)
         n = len(x_nodes)
 
         V = np.vander(x_nodes, N=n)
@@ -47,11 +45,12 @@ class LagrangeVandermondeInterpolation(PolynomialInterpolation):
 
         expr = self._build_polynomial_string(coefficients, high_to_low=True)
 
-        def evaluate(t: float) -> float:  # Horner algorithm for fast computation
-            res = 0.0
+        def evaluate(t: float | np.ndarray) -> float | np.ndarray:  # Horner's scheme
+            t = np.asarray(t, dtype=float)
+            res = np.zeros_like(t)
             for c in coefficients:
                 res = res * t + c
-            return res
+            return res[()]
 
         error = self._compute_error(x_nodes, evaluate)
 

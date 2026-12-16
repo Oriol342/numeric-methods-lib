@@ -18,13 +18,21 @@ class InterpolationResult:
 
     error: float | Callable | None
 
-    def __call__(self, x: float) -> float:
-        return self.evaluate(x)
+    def __call__(self, x: float | list[float] | np.ndarray) -> float | np.ndarray:
+        """
+        Evaluates the interpolant at a point or at an array of points.
+
+        Returns a float for a scalar input and an array of the same shape for
+        an array-like input.
+        """
+        x = np.asarray(x, dtype=float)
+        y = np.asarray(self.evaluate(x), dtype=float)
+        return float(y) if x.ndim == 0 else y
 
 
 class InterpolationMethod(ABC):
     """
-    Abstract class for all interpolation methdos.
+    Abstract class for all interpolation methods.
     """
 
     @abstractmethod

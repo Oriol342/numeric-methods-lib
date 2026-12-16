@@ -37,7 +37,7 @@ class GlobalErrorToKnownSolution(IterativeErrorCriterion):
         current : float, optional
             Not used in this criterion.
         context : dict, optional
-            Dictionary that contains aditional information that may be needed
+            Dictionary that contains additional information that may be needed
             for some error methods.
             Expects a time values array and a computed value array.
 
@@ -93,8 +93,8 @@ class EmbeddedError(IterativeErrorCriterion):
 
 class RichardsonExtrapolationError(IterativeErrorCriterion):
     """
-    Error criterion based on comparison between a step of lenght `h` and two
-    steps of lenght `h/2`.
+    Error criterion based on comparison between a step of length `h` and two
+    steps of length `h/2`.
     """
 
     def compute(
@@ -110,11 +110,11 @@ class RichardsonExtrapolationError(IterativeErrorCriterion):
         Parameters
         ----------
         prev : float, optional
-            Result of the step of lenght `h`.
+            Result of the step of length `h`.
         current : float, optimal
-            Result of the two steps of lenght `h/2`.
+            Result of the two steps of length `h/2`.
         context : dict, optional
-            Dictionary that contains aditional information that may be needed
+            Dictionary that contains additional information that may be needed
             for some error methods.
             Expects the order of convergence of the method.
 

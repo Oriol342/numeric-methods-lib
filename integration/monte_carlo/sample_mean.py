@@ -18,7 +18,7 @@ class SampleMean(MonteCarlo):
         error_criterion: IterativeErrorCriterion | None = None,
         seed: int | None = None,
         tol: float = 1e-6,
-        max_iter: int = 10000,
+        max_iter: int = 20,
     ):
         super().__init__(mode, error_criterion, seed, tol, max_iter)
 
@@ -29,7 +29,7 @@ class SampleMean(MonteCarlo):
         self, f: Callable, a: float, b: float, n_samples: int
     ) -> tuple[float, dict]:
         x_points = self._generate_samples(a, b, n_samples)
-        fx = [f(x) for x in x_points]
+        fx = self._evaluate(f, x_points)
 
         context = {"a": a, "b": b, "n": n_samples, "s": np.std(fx)}
 

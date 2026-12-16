@@ -45,9 +45,7 @@ class LagrangeBarycentricInterpolation(PolynomialInterpolation):
         In the coefficients slot there will be the computed weights of the
         Barycentric formula.
         """
-        if len(x_nodes) != len(y_nodes):
-            raise ValueError("X and Y vectors have to be of the same length.")
-
+        x_nodes, y_nodes = self._prepare_nodes(x_nodes, y_nodes)
         n = len(x_nodes)
 
         weights = np.zeros(n)
@@ -60,19 +58,19 @@ class LagrangeBarycentricInterpolation(PolynomialInterpolation):
 
             weights[i] = wi
 
-        def evaluate(t: float) -> float:
-            if t in x_nodes:
-                return y_nodes[x_nodes.index(t)]
+        def evaluate(t: float | np.ndarray) -> float | np.ndarray:
+            t = np.asarray(t, dtype=float)
+            diff = t[..., np.newaxis] - x_nodes  # shape (*t.shape, n)
+            on_node = diff == 0
 
-            numerator = 0.0
-            denominator = 0.0
+            with np.errstate(divide="ignore", invalid="ignore"):
+                terms = weights / diff
+                result = (terms @ y_nodes) / terms.sum(axis=-1)
 
-            for i in range(n):
-                term = weights[i] / (t - x_nodes[i])
-                numerator += term * y_nodes[i]
-                denominator += term
-
-            return numerator / denominator
+            # The formula is 0/0 exactly at a node: return the node value there.
+            hit = on_node.any(axis=-1)
+            result = np.where(hit, y_nodes[np.argmax(on_node, axis=-1)], result)
+            return result[()]
 
         error = self._compute_error(x_nodes, evaluate)
 

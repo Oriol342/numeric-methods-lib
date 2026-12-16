@@ -40,24 +40,19 @@ class LagrangeInterpolation(PolynomialInterpolation):
         Due to the nature of the algorithm, the string expression is given with
         dependance of the L_i(x) terms.
         """
-        if len(x_nodes) != len(y_nodes):
-            raise ValueError("X and Y vectors have to be of the same length.")
-
+        x_nodes, y_nodes = self._prepare_nodes(x_nodes, y_nodes)
         n = len(x_nodes)
 
-        def evaluate(t: float) -> float:
-
-            if t in x_nodes:
-                return y_nodes[x_nodes.index(t)]
-
-            total_sum = 0.0
+        def evaluate(t: float | np.ndarray) -> float | np.ndarray:
+            t = np.asarray(t, dtype=float)
+            total = np.zeros_like(t)
             for i in range(n):
-                li = 1.0
+                li = np.ones_like(t)
                 for j in range(n):
                     if i != j:
-                        li *= (t - x_nodes[j]) / (x_nodes[i] - x_nodes[j])
-                total_sum += y_nodes[i] * li
-            return total_sum
+                        li = li * (t - x_nodes[j]) / (x_nodes[i] - x_nodes[j])
+                total = total + y_nodes[i] * li
+            return total[()]
 
         expr = " + ".join([f"{y_nodes[i]}*L_{i}(x)" for i in range(n)])
 
