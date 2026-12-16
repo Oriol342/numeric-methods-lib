@@ -548,3 +548,64 @@ def compare(
 
 
 ###############################################################################
+
+########################## CONVERSION FUNCTIONS ###############################
+
+
+def _optional_floats(values: list) -> np.ndarray:
+    """Converts a list that may contain None to a float array, with NaN for None."""
+    return np.array([np.nan if v is None else v for v in values], dtype=float)
+
+
+def to_arrays(
+    results: list[ODEResult] | list[IntegrationResult],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Converts a list of results into NumPy arrays, ready to plot.
+
+    Parameters
+    ----------
+    results : list[ODEResult] | list[IntegrationResult]
+        The results of an ODE solver or of an integration method.
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray, np.ndarray]
+        - ODE results: `(t, y, error)`. `y` has shape `(len(results),)` for a
+          scalar equation and `(len(results), d)` for a system of `d` equations.
+        - Integration results: `(n, value, error)`.
+
+        Missing errors (and `n` in SIMPLE Monte Carlo) become NaN, which
+        plotting libraries skip.
+
+    Examples
+    --------
+    >>> t, y, error = to_arrays(solver.solve(tf=2, h=0.1))
+    >>> plt.plot(t, y)
+
+    >>> n, value, error = to_arrays(method.integrate(f, a, b))
+    >>> plt.loglog(n, error)
+    """
+    if not isinstance(results, list) or len(results) == 0:
+        raise ValueError("Expected a non-empty list of results.")
+
+    if not isinstance(results[0], ODEResult | IntegrationResult):
+        raise TypeError(
+            "Unsupported type of result. Supported types are list[ODEResult] and "
+            "list[IntegrationResult]."
+        )
+
+    errors = _optional_floats([r.error for r in results])
+
+    if isinstance(results[0], ODEResult):
+        t = np.array([r.t for r in results], dtype=float)
+        y = np.array([r.y for r in results], dtype=float)
+        return t, y, errors
+
+    n_values = [r.n for r in results]
+    n = _optional_floats(n_values) if None in n_values else np.array(n_values, dtype=int)
+    values = np.array([r.value for r in results], dtype=float)
+    return n, values, errors
+
+
+###############################################################################

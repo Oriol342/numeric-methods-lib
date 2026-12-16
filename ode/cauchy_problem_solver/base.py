@@ -1,9 +1,10 @@
+import copy
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
 import numpy as np
 
-from error import IterativeErrorCriterion
+from error import EmbeddedError, IterativeErrorCriterion, RichardsonExtrapolationError
 from ode import ODEResult
 
 
@@ -27,6 +28,9 @@ class CauchyProblemSolver(ABC):
         Initial time.
     """
 
+    supports_embedded_error = False
+    """Only methods with an embedded pair (RKF45) can use EmbeddedError."""
+
     CHECK_SEED = 0
     """Seed of the private generator used by the existence and uniqueness checks."""
 
@@ -39,6 +43,13 @@ class CauchyProblemSolver(ABC):
         convergence_order: int = 0,
         check_cond: bool = True,
     ):
+
+        if isinstance(error_criterion, EmbeddedError) and not self.supports_embedded_error:
+            raise ValueError(
+                f"{self} is a fixed-step method: EmbeddedError needs an embedded pair of "
+                "methods (RungeKuttaFehlberg45). Use GlobalErrorToKnownSolution or "
+                "RichardsonExtrapolationError instead."
+            )
 
         self.f = f
         self.y0 = y0
@@ -206,6 +217,32 @@ class CauchyProblemSolver(ABC):
 
         return np.linspace(self.t0, tf, n + 1)
 
+    def _half_step_solution(self, t: np.ndarray) -> np.ndarray:
+        """
+        Solves the same problem with half the step, for Richardson extrapolation.
+
+        The result is cached, so it is computed once per call to `solve()`.
+
+        Parameters
+        ----------
+        t : np.ndarray
+            Time grid of the current solution (step h).
+
+        Returns
+        -------
+        np.ndarray
+            Values of `y` on the grid with step h/2, whose even positions
+            coincide with the points of `t`.
+        """
+        key = (t[0], t[-1], len(t))
+        if getattr(self, "_half_step_key", None) != key:
+            fine = copy.copy(self)
+            fine.error_criterion = None
+            h = (t[-1] - t[0]) / (len(t) - 1)
+            self._half_step_values = np.array([r.y for r in fine.solve(tf=t[-1], h=h / 2)])
+            self._half_step_key = key
+        return self._half_step_values
+
     def _compute_error(self, t: np.ndarray | list, Y: np.ndarray | list, i: int) -> float | None:
         """
         Computes the error of the current approximation.
@@ -225,6 +262,13 @@ class CauchyProblemSolver(ABC):
             The error if there is an available `error_criterion`. None if there
             isn't
         """
+        if isinstance(self.error_criterion, RichardsonExtrapolationError):
+            # Compare with the solution computed with step h/2 at the same time.
+            y_half = self._half_step_solution(t)[2 * (i + 1)]
+            return self.error_criterion.compute(
+                prev=Y[i + 1], current=y_half, context={"p": self.p}
+            )
+
         if self.error_criterion is not None:
             context = {"t_array": t[: i + 2], "y_computed": Y[: i + 2], "p": self.p}
             error = self.error_criterion.compute(prev=Y[i], current=Y[i + 1], context=context)

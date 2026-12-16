@@ -1,9 +1,10 @@
 import math
 
+import numpy as np
 import pytest
 
 from error import AbsoluteDifferenceError
-from helpers import compare, show
+from helpers import compare, show, to_arrays
 from integration import IntegrationMode, Simpson, Trapezoidal
 from interpolation.polynomial import NewtonInterpolation
 from ode.cauchy_problem_solver import Euler, RungeKutta4
@@ -79,8 +80,6 @@ def test_compare_integrators_writes_a_file(tmp_path):
 
 
 def test_show_single_ode_result_of_a_system(capsys):
-    import numpy as np
-
     last_step = Euler(f=lambda y, t: -y, y0=np.array([1.0, 2.0]), t0=0.0).solve(tf=0.5, h=0.5)[-1]
     show([last_step])
     assert "y(0.5000000000) = [0.5 1. ]" in capsys.readouterr().out
@@ -94,3 +93,33 @@ def test_compare_interpolators_writes_a_file(tmp_path):
     output = tmp_path / "interpolators.txt"
     compare([(m, m.fit(x, y)) for m in methods], filename=str(output))
     assert output.read_text().strip()
+
+
+def test_to_arrays_for_an_ode_solution():
+    results = Euler(f=lambda y, t: y, y0=1.0, t0=0.0).solve(tf=1.0, h=0.25)
+    t, y, error = to_arrays(results)
+    np.testing.assert_allclose(t, [0, 0.25, 0.5, 0.75, 1.0])
+    np.testing.assert_allclose(y, [1.25**k for k in range(5)])
+    assert np.isnan(error).all()
+
+
+def test_to_arrays_for_a_system():
+    results = Euler(f=lambda y, t: -y, y0=np.array([1.0, 2.0]), t0=0.0).solve(tf=1.0, h=0.5)
+    _, y, _ = to_arrays(results)
+    assert y.shape == (3, 2)
+    np.testing.assert_allclose(y[:, 1], [2.0, 1.0, 0.5])
+
+
+def test_to_arrays_for_adaptive_integration():
+    n, value, error = to_arrays(adaptive_results())
+    assert n.dtype.kind == "i"
+    assert list(n[:3]) == [2, 4, 8]
+    assert np.isnan(error[0]) and error[-1] < 1e-8
+    assert value[-1] == pytest.approx(math.e - 1)
+
+
+def test_to_arrays_rejects_unsupported_input():
+    with pytest.raises(ValueError):
+        to_arrays([])
+    with pytest.raises(TypeError):
+        to_arrays([1, 2])

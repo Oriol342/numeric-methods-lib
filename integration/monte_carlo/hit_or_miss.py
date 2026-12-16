@@ -78,12 +78,19 @@ class HitOrMiss(MonteCarlo):
         positive_hits = np.logical_and(y_points > 0, y_points <= fx)
         negative_hits = np.logical_and(y_points < 0, y_points >= fx)
 
-        hit_miss_ratio = (
-            np.count_nonzero(positive_hits) - np.count_nonzero(negative_hits)
-        ) / n_samples
+        # +1 for a hit under a positive f, -1 under a negative f, 0 for a miss
+        outcomes = positive_hits.astype(float) - negative_hits.astype(float)
+        hit_miss_ratio = outcomes.mean()
         height = self.M - self.m
 
-        context = {"a": a, "b": b, "n": n_samples, "hits": hit_miss_ratio, "height": height}
+        context = {
+            "a": a,
+            "b": b,
+            "n": n_samples,
+            "hits": hit_miss_ratio,
+            "var": outcomes.var(),
+            "height": height,
+        }
 
         return (b - a) * height * hit_miss_ratio, context
 
@@ -93,11 +100,13 @@ class HitOrMiss(MonteCarlo):
         x = self._partition(a, b, n)[1]
         total_hits_ratio = 0
         total_value = 0
+        variances = []
 
         for i in range(n):
             val, context = self._compute_simple(f, x[i], x[i + 1], n_samples)
             total_value += val
             total_hits_ratio += context["hits"]
+            variances.append(context["var"])
 
         total_hits_ratio /= n
 
@@ -106,6 +115,7 @@ class HitOrMiss(MonteCarlo):
             "b": b,
             "n": n * n_samples,
             "hits": total_hits_ratio,
+            "var": np.mean(variances),
             "height": self.M - self.m,
         }
 

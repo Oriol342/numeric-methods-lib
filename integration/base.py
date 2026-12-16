@@ -67,6 +67,12 @@ class IntegrationMethod(ABC):
         the number of subintervals, so `n` grows as `n0 * 2**k`.
     """
 
+    supports_composite: bool = True
+    """Whether FIXED_N and ADAPTIVE modes make sense for this method."""
+
+    simple_only_reason: str = ""
+    """Why the method only supports SIMPLE mode, when `supports_composite` is False."""
+
     MAX_SUBINTERVALS = 2**22
     """Default hard limit on `n` in ADAPTIVE mode, whatever `max_iter` is."""
 
@@ -108,6 +114,15 @@ class IntegrationMethod(ABC):
         list[IntegrationResult]
             A list of results.
         """
+
+    def _check_mode(self) -> None:
+        """
+        Raises `ValueError` if the selected mode is not supported.
+        """
+        if self.mode != IntegrationMode.SIMPLE and not self.supports_composite:
+            raise ValueError(
+                f"{self} only supports IntegrationMode.SIMPLE: {self.simple_only_reason}"
+            )
 
     @staticmethod
     def _evaluate(f: Callable, x: np.ndarray) -> np.ndarray:

@@ -37,6 +37,8 @@ class RungeKuttaFehlberg45(CauchyProblemSolver):
 
     """
 
+    supports_embedded_error = True
+
     def __init__(
         self,
         f: Callable,

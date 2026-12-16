@@ -22,7 +22,9 @@ class GaussianMethod(IntegrationMethod):
         each subinterval differs from the weight of the whole interval.
     """
 
-    supports_composite: bool = True
+    simple_only_reason = (
+        "its weight function does not split into subintervals. Increase `degree` for more accuracy."
+    )
 
     def __init__(
         self,
@@ -80,11 +82,7 @@ class GaussianMethod(IntegrationMethod):
         List[IntegrationResult]
             A list of results.
         """
-        if self.mode != IntegrationMode.SIMPLE and not self.supports_composite:
-            raise ValueError(
-                f"{self} only supports IntegrationMode.SIMPLE: its weight function "
-                "does not split into subintervals. Increase `degree` for more accuracy."
-            )
+        self._check_mode()
 
         if self.mode == IntegrationMode.SIMPLE:
             value = self._compute_simple(f, a, b)
